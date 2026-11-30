@@ -7,15 +7,6 @@ on:
       - port/cdda-experimental-2026-10-30-2308
   pull_request:
   workflow_dispatch:
-    inputs:
-      translations:
-        description: Use the latest upstream archive or the pinned archive in cdda.env (currently cdda-experimental-2026-10-30-2308)
-        required: true
-        type: choice
-        options:
-          - latest
-          - pinned
-        default: latest
   schedule:
     - cron: "7 0 * * *"
 
@@ -30,8 +21,7 @@ permissions:
 
 jobs:
   check_upstream:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    name: Check for a new upstream experimental release
+    name: Check the latest upstream experimental release
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
@@ -44,11 +34,16 @@ jobs:
 
       - name: Check upstream release
         id: check
-        run: bash scripts/check-upstream-release.sh
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            bash scripts/check-upstream-release.sh
+          else
+            bash scripts/check-upstream-release.sh --ignore-ios-release
+          fi
 
   build:
     needs: check_upstream
-    if: always() && ((github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') || needs.check_upstream.outputs.should_build == 'true')
+    if: always() && needs.check_upstream.result == 'success' && ((github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') || needs.check_upstream.outputs.should_build == 'true')
     name: Build device IPA
     runs-on: macos-15
     timeout-minutes: 300
@@ -60,14 +55,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Pin upstream release for this scheduled build
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: Use latest upstream translations
         env:
           UPSTREAM_REF: ${{ needs.check_upstream.outputs.upstream_ref }}
           UPSTREAM_COMMIT: ${{ needs.check_upstream.outputs.upstream_commit }}
           GRAPHICS_SHA256: ${{ needs.check_upstream.outputs.graphics_sha256 }}
           TRANSLATIONS_SHA256: ${{ needs.check_upstream.outputs.translations_sha256 }}
-          TRANSLATIONS_SOURCE: ${{ inputs.translations }}
+          UPDATE_GAME_PIN: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: |
           python3 - "$GITHUB_WORKSPACE/cdda.env" <<'PY'
           import os
@@ -76,23 +70,18 @@ jobs:
           from pathlib import Path
 
           path = Path(sys.argv[1])
+          release_pattern = r"cdda-experimental-\d{4}-\d{2}-\d{2}-\d{4}"
           values = {
-              "CDDA_REF": (os.environ["UPSTREAM_REF"], r"cdda-experimental-\d{4}-\d{2}-\d{2}-\d{4}"),
-              "CDDA_COMMIT": (os.environ["UPSTREAM_COMMIT"], r"[0-9a-f]{40}"),
-              "CDDA_VERSION_STRING": (os.environ["UPSTREAM_REF"], r"cdda-experimental-\d{4}-\d{2}-\d{2}-\d{4}"),
-              "CDDA_GRAPHICS_SHA256": (os.environ["GRAPHICS_SHA256"], r"[0-9a-f]{64}"),
+              "CDDA_TRANSLATIONS_REF": (os.environ["UPSTREAM_REF"], release_pattern),
+              "CDDA_TRANSLATIONS_SHA256": (os.environ["TRANSLATIONS_SHA256"], r"[0-9a-f]{64}"),
           }
-          if os.environ["TRANSLATIONS_SOURCE"] == "latest":
-              values["CDDA_TRANSLATIONS_REF"] = (
-                  os.environ["UPSTREAM_REF"],
-                  r"cdda-experimental-\d{4}-\d{2}-\d{2}-\d{4}",
-              )
-              values["CDDA_TRANSLATIONS_SHA256"] = (
-                  os.environ["TRANSLATIONS_SHA256"],
-                  r"[0-9a-f]{64}",
-              )
-          elif os.environ["TRANSLATIONS_SOURCE"] not in ("pinned", ""):
-              raise SystemExit("invalid translations source")
+          if os.environ["UPDATE_GAME_PIN"] == "true":
+              values.update({
+                  "CDDA_REF": (os.environ["UPSTREAM_REF"], release_pattern),
+                  "CDDA_COMMIT": (os.environ["UPSTREAM_COMMIT"], r"[0-9a-f]{40}"),
+                  "CDDA_VERSION_STRING": (os.environ["UPSTREAM_REF"], release_pattern),
+                  "CDDA_GRAPHICS_SHA256": (os.environ["GRAPHICS_SHA256"], r"[0-9a-f]{64}"),
+              })
           text = path.read_text()
           for key, (value, pattern) in values.items():
               if re.fullmatch(pattern, value) is None:
@@ -174,7 +163,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: build/translations
-          key: cdda-translations-${{ hashFiles('cdda.env') }}
+          key: cdda-translations-${{ needs.check_upstream.outputs.upstream_ref || hashFiles('cdda.env') }}
 
       - name: Compile translations
         env:
