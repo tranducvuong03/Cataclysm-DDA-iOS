@@ -30,8 +30,7 @@ diff --git a/src/sdltiles.cpp b/src/sdltiles.cpp
 index 0000000..0000000 100644
 --- a/src/sdltiles.cpp
 +++ b/src/sdltiles.cpp
-@@ -6051,5 +6051,9 @@ static void CheckMessages()
- 
+@@ -6051,3 +6051,7 @@ static void CheckMessages()
  #if defined(__ANDROID__) || defined(CATA_IOS)
  #if defined(CATA_IOS)
 +    if( get_options().has_option( "CATA_IOS_KEYBOARD_BUTTON_POSITION" ) ) {
@@ -39,6 +38,5 @@ index 0000000..0000000 100644
 +            get_option<std::string>( "CATA_IOS_KEYBOARD_BUTTON_POSITION" ) == "top_left" );
 +    }
      ios_poll_layout();
-     if( cata_ios::screenshot_pending() ) {
 -- 
 2.45.1
