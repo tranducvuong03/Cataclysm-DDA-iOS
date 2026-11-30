@@ -46,6 +46,10 @@ There is no App Store release. Install the app with your own Apple ID:
 | Vehicle controls | On-screen 8-direction D-pad while driving |
 | ⌨ button | Tap to show or hide the keyboard, touch and hold to show or hide the shortcut bar |
 
+The keyboard button location can be changed in **Options > Touch > Keyboard
+options > Keyboard button position**. It defaults to its current position, with
+the top-left safe-area corner also available.
+
 ## Build
 > **iOS Build:**
 > [iOS workflow](https://github.com/tranducvuong03/Cataclysm-IOS-Experimental/actions/workflows/ios.yml).

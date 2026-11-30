@@ -42,6 +42,10 @@ float display_scale();
 // Start tracking the game window: safe area, keyboard and the overlay button.
 void attach_window( SDL_Window *window );
 
+// Choose whether the keyboard button uses its current position or the
+// top-left corner of the safe area.
+void set_keyboard_button_position( bool top_left );
+
 // Area of the window in pixels where the terminal is drawn: inside the
 // notch and rounded corners, extending down to the bottom edge.
 pixel_rect terminal_area();

@@ -24,6 +24,7 @@
 @property( nonatomic ) CGRect keyboardFrame; // screen coordinates, CGRectNull when hidden
 @property( nonatomic ) CGRect lastLayoutBounds;
 @property( nonatomic ) UIEdgeInsets lastLayoutInsets;
+@property( nonatomic ) BOOL keyboardButtonAtTopLeft;
 @property( nonatomic ) BOOL keyboardToggleRequested;
 @property( nonatomic ) BOOL shortcutsToggleRequested;
 @property( nonatomic ) UIBackgroundTaskIdentifier backgroundTask;
@@ -154,6 +155,16 @@
     self.keyboardButton.hidden = cata_ios::hardware_keyboard_connected();
 }
 
+- ( void )setKeyboardButtonAtTopLeft: ( BOOL )topLeft
+{
+    if( self.keyboardButtonAtTopLeft == topLeft ) {
+        return;
+    }
+    self.keyboardButtonAtTopLeft = topLeft;
+    self.lastLayoutBounds = CGRectNull;
+    [self layoutIfNeeded];
+}
+
 // Place the keyboard button in the right-hand safe-area margin when the
 // device has one (notched iPhones in landscape), so it does not cover the
 // game; otherwise in the top-right corner.
@@ -180,7 +191,10 @@
     const CGFloat size = 36.0;
     const CGFloat margin = 6.0;
     CGPoint center;
-    if( insets.right >= size + margin ) {
+    if( self.keyboardButtonAtTopLeft ) {
+        center = CGPointMake( insets.left + margin + size / 2.0,
+                              insets.top + margin + size / 2.0 );
+    } else if( insets.right >= size + margin ) {
         // Upper part of the margin: clear of the rounded corner and of the
         // camera housing, which is centered vertically in landscape.
         center = CGPointMake( bounds.size.width - insets.right / 2.0, bounds.size.height * 0.22 );
@@ -381,6 +395,11 @@ void attach_window( SDL_Window *window )
         overlay().window = native_window;
         [overlay() installKeyboardButton];
     }
+}
+
+void set_keyboard_button_position( bool top_left )
+{
+    [overlay() setKeyboardButtonAtTopLeft: top_left];
 }
 
 pixel_rect terminal_area()

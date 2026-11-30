@@ -105,6 +105,11 @@ void attach_window( SDL_Window *window )
     SDL_SetHint( SDL_HINT_MOUSE_TOUCH_EVENTS, "1" );
 }
 
+void set_keyboard_button_position( bool top_left )
+{
+    ( void )top_left;
+}
+
 pixel_rect terminal_area()
 {
     return window_rect( false );
