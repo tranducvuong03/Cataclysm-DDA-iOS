@@ -4,38 +4,45 @@ Date: Mon, 30 Nov 2026 18:53:50 +0700
 Subject: [PATCH] Add keyboard button position option
 
 ---
- src/options.cpp  | 10 ++++++++++
- src/sdltiles.cpp |  4 ++++
- 2 files changed, 14 insertions(+)
+ src/options.cpp  | 9 +++++++++
+ src/sdltiles.cpp | 7 ++++++-
+ 2 files changed, 16 insertions(+), 1 deletion(-)
 
 diff --git a/src/options.cpp b/src/options.cpp
 index 0000000..0000000 100644
 --- a/src/options.cpp
 +++ b/src/options.cpp
-@@ -3166,3 +3166,13 @@ void options_manager::add_options_android()
+@@ -3166,3 +3166,12 @@ void options_manager::add_options_android()
  #endif
  
-+#if defined(CATA_IOS)
-+        add( "CATA_IOS_KEYBOARD_BUTTON_POSITION", page_id,
++#if defined(__ANDROID__) || defined(CATA_IOS)
++        add( "MOBILE_KEYBOARD_BUTTON_POSITION", page_id,
 +             to_translation( "Keyboard button position" ),
 +             to_translation( "Choose where the on-screen keyboard button appears." ), {
-+                 { "current", to_translation( "Current position" ) },
++                 { "current", to_translation( "Top-right corner" ) },
 +                 { "top_left", to_translation( "Top-left corner" ) }
 +             }, "current"
 +           );
 +#endif
-+
          add( "ANDROID_AUTO_KEYBOARD", page_id, to_translation( "Auto-manage virtual keyboard" ),
 diff --git a/src/sdltiles.cpp b/src/sdltiles.cpp
 index 0000000..0000000 100644
 --- a/src/sdltiles.cpp
 +++ b/src/sdltiles.cpp
+@@ -5810,4 +5810,6 @@ static SDL_Rect android_keyboard_button_rect()
+     const int size = static_cast<int>( std::round( 44.0f * android_get_display_density() ) );
+     const int margin = static_cast<int>( std::round( 8.0f * android_get_display_density() ) );
+-    return SDL_Rect{ bounds.x + margin, bounds.y + margin, size, size };
++    const bool top_left = get_option<std::string>( "MOBILE_KEYBOARD_BUTTON_POSITION" ) == "top_left";
++    const int x = top_left ? bounds.x + margin : bounds.x + bounds.w - margin - size;
++    return SDL_Rect{ x, bounds.y + margin, size, size };
+ }
 @@ -6051,3 +6051,7 @@ static void CheckMessages()
  #if defined(__ANDROID__) || defined(CATA_IOS)
  #if defined(CATA_IOS)
-+    if( get_options().has_option( "CATA_IOS_KEYBOARD_BUTTON_POSITION" ) ) {
++    if( get_options().has_option( "MOBILE_KEYBOARD_BUTTON_POSITION" ) ) {
 +        cata_ios::set_keyboard_button_position(
-+            get_option<std::string>( "CATA_IOS_KEYBOARD_BUTTON_POSITION" ) == "top_left" );
++            get_option<std::string>( "MOBILE_KEYBOARD_BUTTON_POSITION" ) == "top_left" );
 +    }
      ios_poll_layout();
 -- 

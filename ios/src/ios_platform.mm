@@ -162,7 +162,6 @@
     }
     self.keyboardButtonAtTopLeft = topLeft;
     self.lastLayoutBounds = CGRectNull;
-    [self layoutIfNeeded];
 }
 
 // Place the keyboard button in the right-hand safe-area margin when the
