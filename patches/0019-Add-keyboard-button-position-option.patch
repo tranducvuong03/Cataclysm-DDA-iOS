@@ -5,8 +5,8 @@ Subject: [PATCH] Add keyboard button position option
 
 ---
  src/options.cpp  | 9 +++++++++
- src/sdltiles.cpp | 7 ++++++-
- 2 files changed, 16 insertions(+), 1 deletion(-)
+ src/sdltiles.cpp | 9 ++++++++-
+ 2 files changed, 18 insertions(+), 1 deletion(-)
 
 diff --git a/src/options.cpp b/src/options.cpp
 index 0000000..0000000 100644
@@ -37,12 +37,14 @@ index 0000000..0000000 100644
 +    const int x = top_left ? bounds.x + margin : bounds.x + bounds.w - margin - size;
 +    return SDL_Rect{ x, bounds.y + margin, size, size };
  }
-@@ -6051,3 +6051,7 @@ static void CheckMessages()
+@@ -6051,3 +6051,9 @@ static void CheckMessages()
  #if defined(__ANDROID__) || defined(CATA_IOS)
  #if defined(CATA_IOS)
-+    if( get_options().has_option( "MOBILE_KEYBOARD_BUTTON_POSITION" ) ) {
-+        cata_ios::set_keyboard_button_position(
-+            get_option<std::string>( "MOBILE_KEYBOARD_BUTTON_POSITION" ) == "top_left" );
++    static std::string ios_keyboard_button_position;
++    const std::string position = get_option<std::string>( "MOBILE_KEYBOARD_BUTTON_POSITION" );
++    if( position != ios_keyboard_button_position ) {
++        cata_ios::set_keyboard_button_position( position == "top_left" );
++        ios_keyboard_button_position = position;
 +    }
      ios_poll_layout();
 -- 

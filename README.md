@@ -45,8 +45,6 @@ There is no App Store release. Install the app with your own Apple ID:
 | Shortcut bar | Context-sensitive keys along the bottom edge; flick one upward to remove it |
 | Vehicle controls | On-screen 8-direction D-pad while driving |
 | ⌨ button | Tap to show or hide the keyboard, touch and hold to show or hide the shortcut bar |
-
-
 ## Build
 > **iOS Build:**
 > [iOS workflow](https://github.com/tranducvuong03/Cataclysm-IOS-Experimental/actions/workflows/ios.yml).
