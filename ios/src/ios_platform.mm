@@ -8,7 +8,6 @@
 
 #import <GameController/GameController.h>
 #import <UIKit/UIKit.h>
-#import <dispatch/dispatch.h>
 
 #include <algorithm>
 #include <cmath>
@@ -158,10 +157,10 @@
 
 - ( void )setKeyboardButtonAtTopLeft: ( BOOL )topLeft
 {
-    if( self.keyboardButtonAtTopLeft == topLeft ) {
+    if( _keyboardButtonAtTopLeft == topLeft ) {
         return;
     }
-    self.keyboardButtonAtTopLeft = topLeft;
+    _keyboardButtonAtTopLeft = topLeft;
     self.lastLayoutBounds = CGRectNull;
 }
 
@@ -399,9 +398,7 @@ void attach_window( SDL_Window *window )
 
 void set_keyboard_button_position( bool top_left )
 {
-    dispatch_async( dispatch_get_main_queue(), ^{
-        [overlay() setKeyboardButtonAtTopLeft: top_left];
-    } );
+    [overlay() setKeyboardButtonAtTopLeft: top_left];
 }
 
 pixel_rect terminal_area()
