@@ -25,14 +25,13 @@ index ce06c3d..2ab7590 100755
      private int lastImeLeft = -1;
      private int lastImeTop = -1;
      private int lastImeRight = -1;
-@@ -477,7 +476,4 @@ public class CataclysmDDA extends SDLActivity {
+@@ -477,6 +476,3 @@ public class CataclysmDDA extends SDLActivity {
          return getResources().getConfiguration().locale.toLanguageTag().replace('-', '_');
      }
  
 -    public NativeUI getNativeUI() {
 -        return nativeUI;
 -    }
- }
 diff --git a/android/app/src/main/java/com/cleverraven/cataclysmdda/NativeUI.java b/android/app/src/main/java/com/cleverraven/cataclysmdda/NativeUI.java
 deleted file mode 100644
 index e9fabb6..0000000
