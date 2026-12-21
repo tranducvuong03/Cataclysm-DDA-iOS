@@ -108,7 +108,7 @@ jobs:
       - name: Install Android SDK and build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gettext rsync unzip libvips-dev
+          sudo apt-get install -y gettext rsync unzip libvips-dev glslang-tools
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.1.13356709" "cmake;3.22.1"
 
       - name: Install tileset composition dependency
