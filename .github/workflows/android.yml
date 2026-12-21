@@ -123,6 +123,20 @@ jobs:
       - name: Compose upstream tilesets
         run: bash scripts/fetch-graphics.sh
 
+      - name: Stage composed tilesets in Android assets
+        run: |
+          source_gfx="$GITHUB_WORKSPACE/cdda/gfx"
+          asset_gfx="$GITHUB_WORKSPACE/cdda/android/app/src/main/assets/gfx"
+          if [[ ! -L "$asset_gfx" ]] || [[ "$(realpath "$asset_gfx")" != "$(realpath "$source_gfx")" ]]; then
+            echo "error: expected Android gfx assets to link to the Cataclysm gfx directory" >&2
+            exit 1
+          fi
+          rm "$asset_gfx"
+          mkdir -p "$asset_gfx"
+          cp -a "$source_gfx/." "$asset_gfx/"
+          test -s "$asset_gfx/MShockXotto+/tileset.txt"
+          test -s "$asset_gfx/MShockXotto+/tile_config.json"
+
       - name: Compile latest upstream translations
         env:
           CDDA_TRANSLATIONS_FORCE_ARCHIVE: "true"
@@ -163,6 +177,24 @@ jobs:
             exit 1
           fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "${apks[0]}"
+          python3 - "${apks[0]}" <<'PY'
+          import sys
+          import zipfile
+
+          prefix = "assets/gfx/MShockXotto+/"
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              entries = set(apk.namelist())
+          required = {
+              prefix + "tileset.txt",
+              prefix + "tile_config.json",
+          }
+          missing = required - entries
+          if missing:
+              raise SystemExit(f"APK is missing composed tileset files: {sorted(missing)}")
+          if not any(name.startswith(prefix) and name.endswith(".png") for name in entries):
+              raise SystemExit("APK is missing the composed tileset atlas images")
+          print("Verified composed MShockXotto+ tileset in the APK")
+          PY
           echo "apk_path=$GITHUB_WORKSPACE/cdda/android/${apks[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Android APK
