@@ -18,8 +18,8 @@
 #   RELEASE_REPO     owner/repo to publish to (default: the repository of the
 #                    current checkout, as gh resolves it)
 #
-# Requires Xcode, CMake and gettext to build, and an authenticated GitHub CLI
-# (brew install gh; gh auth login).
+# Requires Xcode, CMake, gettext and jq to build, and an authenticated GitHub
+# CLI (brew install gettext gh jq; gh auth login).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -72,7 +72,6 @@ if [[ -z "$IPA" ]]; then
           ! -f deps/install/iphoneos/lib/cmake/SDL3/SDL3Config.cmake ]]; then
         scripts/build-deps.sh iphoneos
     fi
-    scripts/compile-translations.sh
     scripts/build-app.sh iphoneos Release
     IPA="$ROOT/dist/Cataclysm-$CDDA_VERSION_STRING-unsigned.ipa"
     scripts/package-ipa.sh build/iphoneos/Release-iphoneos/Cataclysm.app "$IPA"

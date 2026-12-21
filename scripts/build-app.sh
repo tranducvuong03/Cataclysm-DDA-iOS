@@ -34,6 +34,8 @@ case "$PLATFORM" in
         ;;
 esac
 
+"$ROOT/scripts/compile-translations.sh"
+
 cmake_args=(
     -S "$ROOT/ios" -B "$BUILD_DIR" -G Xcode
     -DCMAKE_SYSTEM_NAME=iOS

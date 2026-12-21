@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Compile the upstream .po translations into cdda/lang/mo, which build-app.sh
 # bundles into the app. Fetches the official translation archive when the
-# pinned source checkout does not contain the .po files. Requires msgfmt.
+# pinned source checkout does not contain the .po files. Requires msgfmt,
+# curl, jq, and git when resolving the latest upstream release.
 #
 # Usage: scripts/compile-translations.sh [language...]   (default: all)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../cdda.env
+translations_sha256_override="${CDDA_TRANSLATIONS_SHA256:-}"
 source "$ROOT/cdda.env"
 CDDA="${CDDA_DIR:-$ROOT/cdda}"
-: "${CDDA_TRANSLATIONS_REF:?CDDA_TRANSLATIONS_REF is not set in cdda.env}"
+: "${CDDA_REF:?CDDA_REF is not set in cdda.env}"
+if [[ -n "$translations_sha256_override" ]]; then
+    CDDA_TRANSLATIONS_SHA256="$translations_sha256_override"
+fi
 
 if ! command -v msgfmt >/dev/null 2>&1; then
     if command -v brew >/dev/null 2>&1 && [[ -x "$(brew --prefix gettext 2>/dev/null)/bin/msgfmt" ]]; then
@@ -19,6 +24,30 @@ if ! command -v msgfmt >/dev/null 2>&1; then
         echo "error: msgfmt not found; install gettext (brew install gettext)" >&2
         exit 1
     fi
+fi
+
+if [[ "${GITHUB_ACTIONS:-false}" != "true" ]]; then
+    if ! command -v jq >/dev/null 2>&1; then
+        echo "error: jq not found; install it with brew install jq" >&2
+        exit 1
+    fi
+    latest_output="$(mktemp)"
+    if ! (cd "$ROOT" && GITHUB_OUTPUT="$latest_output" bash scripts/check-upstream-release.sh --ignore-ios-release); then
+        rm -f "$latest_output"
+        exit 1
+    fi
+    source "$latest_output"
+    rm -f "$latest_output"
+    if [[ "$translations_available" != "true" ]]; then
+        echo "error: latest upstream release $upstream_ref has no verified translation archive; refusing to build" >&2
+        exit 1
+    fi
+    UPSTREAM_REF="$upstream_ref"
+    CDDA_TRANSLATIONS_SHA256="$translations_sha256"
+    CDDA_TRANSLATIONS_FORCE_ARCHIVE=true
+else
+    : "${UPSTREAM_REF:?UPSTREAM_REF must come from the upstream release check}"
+    : "${CDDA_TRANSLATIONS_SHA256:?CDDA_TRANSLATIONS_SHA256 must come from the upstream release check}"
 fi
 
 count_po_catalogs() {
@@ -40,15 +69,20 @@ if [[ "${CDDA_TRANSLATIONS_FORCE_ARCHIVE:-false}" == "true" ||
     fi
 
     archive_dir="$ROOT/build/translations"
-    translations_version="${CDDA_TRANSLATIONS_REF#cdda-experimental-}"
+    translations_ref="${UPSTREAM_REF:-$CDDA_REF}"
+    if [[ ! "$translations_ref" =~ ^cdda-experimental-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$ ]]; then
+        echo "error: invalid translations release ref: $translations_ref" >&2
+        exit 1
+    fi
+    translations_version="${translations_ref#cdda-experimental-}"
     archive="$archive_dir/cdda-translations-$translations_version.tar.gz"
     mkdir -p "$archive_dir"
 
     if [[ ! -f "$archive" ]] ||
        ! printf '%s  %s\n' "$CDDA_TRANSLATIONS_SHA256" "$archive" | shasum -a 256 -c --status; then
         rm -f "$archive"
-        url="https://github.com/CleverRaven/Cataclysm-DDA/releases/download/$CDDA_TRANSLATIONS_REF/cdda-translations-$translations_version.tar.gz"
-        echo "==> Downloading official translations for $CDDA_TRANSLATIONS_REF"
+        url="https://github.com/CleverRaven/Cataclysm-DDA/releases/download/$translations_ref/cdda-translations-$translations_version.tar.gz"
+        echo "==> Downloading official translations for $translations_ref"
         curl -fL --retry 3 --output "$archive" "$url"
         printf '%s  %s\n' "$CDDA_TRANSLATIONS_SHA256" "$archive" | shasum -a 256 -c
     fi

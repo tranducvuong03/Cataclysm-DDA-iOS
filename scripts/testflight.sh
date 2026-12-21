@@ -8,6 +8,7 @@
 # One-time setup (see "TestFlight" in the README): an app record in App Store
 # Connect with the bundle ID below, and either Xcode signed in to an Apple ID
 # on the team (Xcode > Settings > Accounts) or an App Store Connect API key.
+# Building also requires gettext and jq (brew install gettext jq).
 #
 # Environment:
 #   APP_DEVELOPMENT_TEAM  your team ID (required)

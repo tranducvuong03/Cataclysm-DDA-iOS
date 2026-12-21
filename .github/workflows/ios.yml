@@ -1,19 +1,13 @@
 name: iOS
 
 on:
-  push:
-    branches:
-      - main
-      - port/cdda-experimental-2026-10-30-2308
-    paths-ignore:
-      - cdda.env
   pull_request:
   workflow_dispatch:
   schedule:
     - cron: "7 0 * * *"
 
 # A full build takes a while; let a running build finish (and report) and
-# queue the newest push behind it rather than cancelling it.
+# queue newer runs behind it rather than cancelling it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -29,6 +23,7 @@ jobs:
       should_build: ${{ steps.check.outputs.should_build }}
       upstream_ref: ${{ steps.check.outputs.upstream_ref }}
       upstream_commit: ${{ steps.check.outputs.upstream_commit }}
+      translations_available: ${{ steps.check.outputs.translations_available }}
       translations_sha256: ${{ steps.check.outputs.translations_sha256 }}
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +41,7 @@ jobs:
 
   build:
     needs: check_upstream
-    if: always() && needs.check_upstream.result == 'success' && ((github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') || needs.check_upstream.outputs.should_build == 'true')
+    if: always() && needs.check_upstream.result == 'success' && needs.check_upstream.outputs.translations_available == 'true' && ((github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') || needs.check_upstream.outputs.should_build == 'true')
     name: Build device IPA
     runs-on: macos-15
     timeout-minutes: 300
@@ -58,11 +53,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use latest upstream translations
+      - name: Pin latest upstream game version
         env:
           UPSTREAM_REF: ${{ needs.check_upstream.outputs.upstream_ref }}
           UPSTREAM_COMMIT: ${{ needs.check_upstream.outputs.upstream_commit }}
-          TRANSLATIONS_SHA256: ${{ needs.check_upstream.outputs.translations_sha256 }}
           UPDATE_GAME_PIN: ${{ github.event_name != 'pull_request' }}
         run: |
           python3 - "$GITHUB_WORKSPACE/cdda.env" <<'PY'
@@ -74,12 +68,6 @@ jobs:
           path = Path(sys.argv[1])
           release_pattern = r"cdda-experimental-\d{4}-\d{2}-\d{2}-\d{4}"
           values = {}
-          translation_sha256 = os.environ["TRANSLATIONS_SHA256"]
-          if translation_sha256:
-              values.update({
-                  "CDDA_TRANSLATIONS_REF": (os.environ["UPSTREAM_REF"], release_pattern),
-                  "CDDA_TRANSLATIONS_SHA256": (translation_sha256, r"[0-9a-f]{64}"),
-              })
           if os.environ["UPDATE_GAME_PIN"] == "true":
               values.update({
                   "CDDA_REF": (os.environ["UPSTREAM_REF"], release_pattern),
@@ -179,18 +167,6 @@ jobs:
           path: build/translations
           key: cdda-translations-${{ needs.check_upstream.outputs.upstream_ref || hashFiles('cdda.env') }}
 
-      - name: Compile translations
-        env:
-          CDDA_TRANSLATIONS_FORCE_ARCHIVE: "true"
-        run: scripts/compile-translations.sh
-
-      - name: Save upstream translation archive
-        if: steps.translations-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: build/translations
-          key: ${{ steps.translations-cache.outputs.cache-primary-key }}
-
       - name: Restore compiler cache
         uses: actions/cache/restore@v4
         with:
@@ -200,7 +176,18 @@ jobs:
 
       - name: Build Cataclysm.app
         id: build
+        env:
+          UPSTREAM_REF: ${{ needs.check_upstream.outputs.upstream_ref }}
+          CDDA_TRANSLATIONS_SHA256: ${{ needs.check_upstream.outputs.translations_sha256 }}
+          CDDA_TRANSLATIONS_FORCE_ARCHIVE: "true"
         run: scripts/build-app.sh iphoneos Release
+
+      - name: Save upstream translation archive
+        if: steps.translations-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/translations
+          key: ${{ steps.translations-cache.outputs.cache-primary-key }}
 
       - name: Save compiler cache
         if: always()
@@ -297,7 +284,6 @@ jobs:
         env:
           UPSTREAM_REF: ${{ needs.check_upstream.outputs.upstream_ref }}
           UPSTREAM_COMMIT: ${{ needs.check_upstream.outputs.upstream_commit }}
-          TRANSLATIONS_SHA256: ${{ needs.check_upstream.outputs.translations_sha256 }}
         run: |
           python3 - "$GITHUB_WORKSPACE/cdda.env" <<'PY'
           import os
@@ -311,12 +297,6 @@ jobs:
               "CDDA_COMMIT": os.environ["UPSTREAM_COMMIT"],
               "CDDA_VERSION_STRING": os.environ["UPSTREAM_REF"],
           }
-          translation_sha256 = os.environ["TRANSLATIONS_SHA256"]
-          if translation_sha256:
-              values.update({
-                  "CDDA_TRANSLATIONS_REF": os.environ["UPSTREAM_REF"],
-                  "CDDA_TRANSLATIONS_SHA256": translation_sha256,
-              })
           text = path.read_text()
           for key, value in values.items():
               expression = re.compile(rf"^{key}=.*$", re.MULTILINE)
