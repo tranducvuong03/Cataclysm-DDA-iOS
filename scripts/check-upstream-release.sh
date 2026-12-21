@@ -26,16 +26,8 @@ fi
 
 ref="$(jq -r '.tag_name' <<<"$release")"
 version="${ref#cdda-experimental-}"
-graphics_name="cdda-windows-with-graphics-x64-$version.zip"
-graphics_digest="$(jq -r --arg name "$graphics_name" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release")"
 translations_name="cdda-translations-$version.tar.gz"
 translations_digest="$(jq -r --arg name "$translations_name" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release")"
-
-if [[ ! "$graphics_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-    echo "Upstream release $ref does not have the expected graphics asset and SHA-256 digest yet; will check again later."
-    echo "should_build=false" >> "$GITHUB_OUTPUT"
-    exit 0
-fi
 
 releases_api="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100"
 api_headers=(-H "X-GitHub-Api-Version: 2022-11-28")
@@ -81,7 +73,6 @@ fi
     echo "should_build=true"
     echo "upstream_ref=$ref"
     echo "upstream_commit=$commit"
-    echo "graphics_sha256=${graphics_digest#sha256:}"
     if [[ "$translations_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
         echo "translations_sha256=${translations_digest#sha256:}"
     else

@@ -107,7 +107,7 @@ if [[ ! -d "$APP/data/json" ]]; then
     exit 1
 fi
 for item in gfx/MShockXotto+/tileset.txt \
-            data/font/Terminus.ttf data/shaders/grayscale.frag.msl \
+            data/font/Terminus.ttf \
             lang/mo/vi/LC_MESSAGES/cataclysm-dda.mo \
             data/sound/CC-Sounds/soundpack.txt \
             data/sound/CC-Sounds/LICENSE.txt \

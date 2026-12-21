@@ -52,4 +52,9 @@ There is no App Store release. Install the app with your own Apple ID:
 
 > **Android Build (support d-pad):**
 > [Android workflow](https://github.com/tranducvuong03/Cataclysm-DDA-iOS/actions/workflows/android.yml).
-> 
+> Android builds also run automatically for upstream updates and pushes to `main`.
+
+The workflows check the latest upstream experimental release before scheduled
+builds. Tilesets are composed from the source repository used by upstream,
+[`I-am-Erk/CDDA-Tilesets`](https://github.com/I-am-Erk/CDDA-Tilesets), rather
+than extracted from a Windows game build.
