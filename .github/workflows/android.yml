@@ -31,6 +31,8 @@ jobs:
 
       - name: Check latest upstream release
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
             bash scripts/check-upstream-release.sh
