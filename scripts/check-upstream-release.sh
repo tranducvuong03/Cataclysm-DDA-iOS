@@ -17,7 +17,11 @@ case "${1:-}" in
 esac
 
 upstream_api="https://api.github.com/repos/CleverRaven/Cataclysm-DDA/releases?per_page=100"
-release_json="$(curl -fsSL "$upstream_api")"
+api_headers=(-H "X-GitHub-Api-Version: 2022-11-28")
+if [[ -n "${GH_TOKEN:-}" ]]; then
+    api_headers+=(-H "Authorization: Bearer $GH_TOKEN")
+fi
+release_json="$(curl -fsSL "${api_headers[@]}" "$upstream_api")"
 release="$(jq -cer '[.[] | select(.draft == false and (.tag_name | test("^cdda-experimental-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}$")))][0] // empty' <<<"$release_json")"
 if [[ -z "$release" ]]; then
     echo "error: no published cdda-experimental release was found" >&2
@@ -30,16 +34,12 @@ translations_name="cdda-translations-$version.tar.gz"
 translations_digest="$(jq -r --arg name "$translations_name" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release")"
 
 releases_api="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100"
-api_headers=(-H "X-GitHub-Api-Version: 2022-11-28")
-if [[ -n "${GH_TOKEN:-}" ]]; then
-    api_headers+=(-H "Authorization: Bearer $GH_TOKEN")
-fi
 source cdda.env
 if [[ "$CDDA_REF" == "$ref" && "$ignore_ios_release" != "true" ]]; then
     page=1
     published=false
     while true; do
-        published_releases="$(curl -fsSL "${releases_api}&page=$page")"
+        published_releases="$(curl -fsSL "${api_headers[@]}" "${releases_api}&page=$page")"
         if jq -e --arg ref "$ref" 'any(.[]; .draft == false and .name == $ref)' \
             <<<"$published_releases" >/dev/null; then
             published=true
