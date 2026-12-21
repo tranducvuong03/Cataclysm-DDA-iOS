@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Compose the official MShockXotto+ tilesets using the same source and tools as
-# the upstream Cataclysm-DDA tileset workflow.
+# Compose upstream tilesets using the same source and tools as the upstream
+# Cataclysm-DDA tileset workflow.
 #
 # Usage: scripts/fetch-graphics.sh
 set -euo pipefail
@@ -15,26 +15,35 @@ if [[ ! -d "$CDDA/.git" ]]; then
     exit 1
 fi
 tilesets="$ROOT/build/tilesets"
+cuteclysm="$ROOT/build/cuteclysm"
 mkdir -p "$ROOT/build"
 if [[ ! -d "$tilesets/.git" ]]; then
     git clone --depth 1 --filter=blob:none --sparse --branch master \
         https://github.com/I-am-Erk/CDDA-Tilesets.git "$tilesets"
-    git -C "$tilesets" sparse-checkout set \
-        'gfx/MShockXotto+' 'gfx/MShockXotto+_Portraits'
 else
     git -C "$tilesets" fetch --depth 1 origin master
     git -C "$tilesets" reset --hard FETCH_HEAD
+fi
+git -C "$tilesets" sparse-checkout set gfx
+
+if [[ ! -d "$cuteclysm/.git" ]]; then
+    git clone --depth 1 --branch master \
+        https://github.com/pixel-32/CDDA-tileset.git "$cuteclysm"
+else
+    git -C "$cuteclysm" fetch --depth 1 origin master
+    git -C "$cuteclysm" reset --hard FETCH_HEAD
 fi
 
 make -C "$CDDA" tools/format/json_formatter.cgi
 
 compose_tileset() {
     local name="$1" source="$2" destination="$3"
+    shift 3
     rm -rf "$destination"
     mkdir -p "$destination"
     (
         cd "$CDDA"
-        python3 tools/gfx_tools/compose.py --use-all --feedback CONCISE \
+        python3 tools/gfx_tools/compose.py "$@" --feedback CONCISE \
             --format-json --loglevel INFO "$source" "$destination"
     )
     for asset in tileset.txt fallback.png layering.json; do
@@ -48,10 +57,25 @@ compose_tileset() {
     fi
 }
 
-compose_tileset "MShockXotto+" \
-    "$tilesets/gfx/MShockXotto+" "$CDDA/gfx/MShockXotto+"
-compose_tileset "MShockXotto+_Portraits" \
-    "$tilesets/gfx/MShockXotto+_Portraits" "$CDDA/gfx/MShockXotto+_Portraits"
+for source in "$tilesets"/gfx/*; do
+    [[ -d "$source" ]] || continue
+    source_name="${source##*/}"
+    name="$source_name"
+    case "$source_name" in
+        Chibi_Ultica) name="ChibiUltica" ;;
+        HitButton_iso) name="SmashButton_iso" ;;
+    esac
+
+    compose_args=(--use-all)
+    case "$source_name" in
+        Altica|BrownLikeBears|HollowMoon|IsoMSX+|Mushroom-Dream|UltimateCataclysm)
+            compose_args+=(--obsolete-fillers)
+            ;;
+    esac
+    compose_tileset "$name" "$source" "$CDDA/gfx/$name" "${compose_args[@]}"
+done
+
+compose_tileset "Cuteclysm" "$cuteclysm" "$CDDA/gfx/Cuteclysm" --use-all
 
 portrait_config="$CDDA/gfx/MShockXotto+_Portraits/tile_config.json"
 if [[ -f "$portrait_config" ]]; then
@@ -80,4 +104,4 @@ path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encodin
 PY
 fi
 
-echo "==> Composed official upstream tilesets into $CDDA/gfx"
+echo "==> Composed all upstream tilesets into $CDDA/gfx"

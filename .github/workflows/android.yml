@@ -181,19 +181,40 @@ jobs:
           import sys
           import zipfile
 
-          prefix = "assets/gfx/MShockXotto+/"
+          tilesets = (
+              "Altica",
+              "ASCII_Overmap",
+              "BrownLikeBears",
+              "ChibiUltica",
+              "Cuteclysm",
+              "GiantDays",
+              "HollowMoon",
+              "IsoMSX+",
+              "Larwick_Overmap",
+              "MShockXotto+",
+              "MShockXotto+_Portraits",
+              "Mushroom-Dream",
+              "NeoDays",
+              "PenAndPaper",
+              "Retrodays",
+              "SmashButton_iso",
+              "SurveyorsMap",
+              "UltimateCataclysm",
+              "Ultica_iso",
+          )
           with zipfile.ZipFile(sys.argv[1]) as apk:
               entries = set(apk.namelist())
           required = {
-              prefix + "tileset.txt",
-              prefix + "tile_config.json",
+              f"assets/gfx/{tileset}/{file}"
+              for tileset in tilesets
+              for file in ("tileset.txt", "tile_config.json")
           }
           missing = required - entries
           if missing:
               raise SystemExit(f"APK is missing composed tileset files: {sorted(missing)}")
-          if not any(name.startswith(prefix) and name.endswith(".png") for name in entries):
-              raise SystemExit("APK is missing the composed tileset atlas images")
-          print("Verified composed MShockXotto+ tileset in the APK")
+          if not any(name.startswith("assets/gfx/") and name.endswith(".png") for name in entries):
+              raise SystemExit("APK is missing composed tileset atlas images")
+          print(f"Verified all {len(tilesets)} composed tilesets in the APK")
           PY
           echo "apk_path=$GITHUB_WORKSPACE/cdda/android/${apks[0]}" >> "$GITHUB_OUTPUT"
 
