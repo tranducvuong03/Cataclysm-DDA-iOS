@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the official upstream graphics assets missing from the source checkout.
+# Compose the official MShockXotto+ tilesets using the same source and tools as
+# the upstream Cataclysm-DDA tileset workflow.
 #
 # Usage: scripts/fetch-graphics.sh
 set -euo pipefail
@@ -13,52 +14,46 @@ if [[ ! -d "$CDDA/.git" ]]; then
     echo "error: Cataclysm source checkout not found; run scripts/fetch-cdda.sh first" >&2
     exit 1
 fi
-if [[ -z "${CDDA_GRAPHICS_SHA256:-}" ]]; then
-    echo "error: CDDA_GRAPHICS_SHA256 is not set in cdda.env" >&2
-    exit 1
+tilesets="$ROOT/build/tilesets"
+mkdir -p "$ROOT/build"
+if [[ ! -d "$tilesets/.git" ]]; then
+    git clone --depth 1 --filter=blob:none --sparse --branch master \
+        https://github.com/I-am-Erk/CDDA-Tilesets.git "$tilesets"
+    git -C "$tilesets" sparse-checkout set \
+        'gfx/MShockXotto+' 'gfx/MShockXotto+_Portraits'
+else
+    git -C "$tilesets" fetch --depth 1 origin master
+    git -C "$tilesets" reset --hard FETCH_HEAD
 fi
 
-graphics_version="${CDDA_VERSION_STRING#cdda-experimental-}"
-archive_dir="$ROOT/build/graphics"
-archive="$archive_dir/cdda-windows-with-graphics-x64-$graphics_version.zip"
-url="https://github.com/CleverRaven/Cataclysm-DDA/releases/download/$CDDA_REF/cdda-windows-with-graphics-x64-$graphics_version.zip"
-mkdir -p "$archive_dir"
+make -C "$CDDA" tools/format/json_formatter.cgi
 
-if [[ ! -f "$archive" ]] ||
-   ! printf '%s  %s\n' "$CDDA_GRAPHICS_SHA256" "$archive" | shasum -a 256 -c --status; then
-    rm -f "$archive"
-    echo "==> Downloading official graphics assets for $CDDA_VERSION_STRING"
-    curl -fL --retry 3 --output "$archive" "$url"
-    printf '%s  %s\n' "$CDDA_GRAPHICS_SHA256" "$archive" | shasum -a 256 -c
-fi
-
-listing="$(unzip -Z1 "$archive")"
-if ! grep -Fxq 'gfx/MShockXotto+/tileset.txt' <<<"$listing"; then
-    echo "error: verified graphics archive does not contain the expected MShockXotto+ tileset" >&2
-    exit 1
-fi
-for asset in data/font/Terminus.ttf data/shaders/grayscale.frag.msl; do
-    if ! grep -Fxq "$asset" <<<"$listing"; then
-        echo "error: verified graphics archive does not contain required asset $asset" >&2
-        exit 1
+compose_tileset() {
+    local name="$1" source="$2" destination="$3"
+    rm -rf "$destination"
+    mkdir -p "$destination"
+    (
+        cd "$CDDA"
+        python3 tools/gfx_tools/compose.py --use-all --feedback CONCISE \
+            --format-json --loglevel INFO "$source" "$destination"
+    )
+    for asset in tileset.txt fallback.png layering.json; do
+        if [[ -f "$source/$asset" ]]; then
+            mv -f "$source/$asset" "$destination/"
+        fi
+    done
+    if [[ ! -s "$destination/tileset.txt" || ! -s "$destination/tile_config.json" ]]; then
+        echo "error: failed to compose upstream tileset $name" >&2
+        return 1
     fi
-done
+}
 
-extracted="$(mktemp -d)"
-trap 'rm -rf "$extracted"' EXIT
-unzip -q "$archive" 'gfx/*' 'data/font/*' 'data/shaders/*' -d "$extracted"
-if [[ ! -s "$extracted/gfx/MShockXotto+/tileset.txt" ]]; then
-    echo "error: failed to extract the MShockXotto+ tileset" >&2
-    exit 1
-fi
-for asset in data/font/Terminus.ttf data/shaders/grayscale.frag.msl; do
-    if [[ ! -s "$extracted/$asset" ]]; then
-        echo "error: failed to extract required asset $asset" >&2
-        exit 1
-    fi
-done
+compose_tileset "MShockXotto+" \
+    "$tilesets/gfx/MShockXotto+" "$CDDA/gfx/MShockXotto+"
+compose_tileset "MShockXotto+_Portraits" \
+    "$tilesets/gfx/MShockXotto+_Portraits" "$CDDA/gfx/MShockXotto+_Portraits"
 
-portrait_config="$extracted/gfx/MShockXotto+_Portraits/tile_config.json"
+portrait_config="$CDDA/gfx/MShockXotto+_Portraits/tile_config.json"
 if [[ -f "$portrait_config" ]]; then
     python3 - "$portrait_config" <<'PY'
 import json
@@ -85,8 +80,4 @@ path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encodin
 PY
 fi
 
-rsync -a --delete "$extracted/gfx/" "$CDDA/gfx/"
-mkdir -p "$CDDA/data/font" "$CDDA/data/shaders"
-rsync -a --delete "$extracted/data/font/" "$CDDA/data/font/"
-rsync -a --delete "$extracted/data/shaders/" "$CDDA/data/shaders/"
-echo "==> Installed official graphics assets into $CDDA"
+echo "==> Composed official upstream tilesets into $CDDA/gfx"

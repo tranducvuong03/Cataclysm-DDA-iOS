@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - port/cdda-experimental-2026-10-30-2308
+    paths-ignore:
+      - cdda.env
   pull_request:
   workflow_dispatch:
   schedule:
@@ -27,7 +29,6 @@ jobs:
       should_build: ${{ steps.check.outputs.should_build }}
       upstream_ref: ${{ steps.check.outputs.upstream_ref }}
       upstream_commit: ${{ steps.check.outputs.upstream_commit }}
-      graphics_sha256: ${{ steps.check.outputs.graphics_sha256 }}
       translations_sha256: ${{ steps.check.outputs.translations_sha256 }}
     steps:
       - uses: actions/checkout@v4
@@ -59,9 +60,8 @@ jobs:
         env:
           UPSTREAM_REF: ${{ needs.check_upstream.outputs.upstream_ref }}
           UPSTREAM_COMMIT: ${{ needs.check_upstream.outputs.upstream_commit }}
-          GRAPHICS_SHA256: ${{ needs.check_upstream.outputs.graphics_sha256 }}
           TRANSLATIONS_SHA256: ${{ needs.check_upstream.outputs.translations_sha256 }}
-          UPDATE_GAME_PIN: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          UPDATE_GAME_PIN: ${{ github.event_name != 'pull_request' }}
         run: |
           python3 - "$GITHUB_WORKSPACE/cdda.env" <<'PY'
           import os
@@ -71,16 +71,18 @@ jobs:
 
           path = Path(sys.argv[1])
           release_pattern = r"cdda-experimental-\d{4}-\d{2}-\d{2}-\d{4}"
-          values = {
-              "CDDA_TRANSLATIONS_REF": (os.environ["UPSTREAM_REF"], release_pattern),
-              "CDDA_TRANSLATIONS_SHA256": (os.environ["TRANSLATIONS_SHA256"], r"[0-9a-f]{64}"),
-          }
+          values = {}
+          translation_sha256 = os.environ["TRANSLATIONS_SHA256"]
+          if translation_sha256:
+              values.update({
+                  "CDDA_TRANSLATIONS_REF": (os.environ["UPSTREAM_REF"], release_pattern),
+                  "CDDA_TRANSLATIONS_SHA256": (translation_sha256, r"[0-9a-f]{64}"),
+              })
           if os.environ["UPDATE_GAME_PIN"] == "true":
               values.update({
                   "CDDA_REF": (os.environ["UPSTREAM_REF"], release_pattern),
                   "CDDA_COMMIT": (os.environ["UPSTREAM_COMMIT"], r"[0-9a-f]{40}"),
                   "CDDA_VERSION_STRING": (os.environ["UPSTREAM_REF"], release_pattern),
-                  "CDDA_GRAPHICS_SHA256": (os.environ["GRAPHICS_SHA256"], r"[0-9a-f]{64}"),
               })
           text = path.read_text()
           for key, (value, pattern) in values.items():
@@ -101,7 +103,14 @@ jobs:
           sysctl -n hw.ncpu hw.memsize
 
       - name: Install build tools
-        run: brew install ccache gh ninja gettext
+        run: brew install ccache gh ninja gettext vips
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install tileset composition dependency
+        run: python -m pip install pyvips
 
       - name: Fetch Cataclysm source
         run: scripts/fetch-cdda.sh
@@ -123,22 +132,22 @@ jobs:
           path: build/soundpack
           key: ${{ steps.soundpack-cache.outputs.cache-primary-key }}
 
-      - name: Restore upstream graphics archive
-        id: graphics-cache
+      - name: Restore upstream tileset sources
+        id: tileset-cache
         uses: actions/cache/restore@v4
         with:
-          path: build/graphics
-          key: cdda-graphics-${{ needs.check_upstream.outputs.upstream_ref || hashFiles('cdda.env') }}
+          path: build/tilesets
+          key: cdda-tilesets-${{ hashFiles('cdda.env') }}
 
-      - name: Install official graphics assets
+      - name: Compose upstream tilesets
         run: bash scripts/fetch-graphics.sh
 
-      - name: Save upstream graphics archive
-        if: steps.graphics-cache.outputs.cache-hit != 'true'
+      - name: Save upstream tileset sources
+        if: steps.tileset-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: build/graphics
-          key: ${{ steps.graphics-cache.outputs.cache-primary-key }}
+          path: build/tilesets
+          key: ${{ steps.tileset-cache.outputs.cache-primary-key }}
 
       - name: Restore SDL3 libraries
         id: deps
@@ -283,7 +292,7 @@ jobs:
         env:
           UPSTREAM_REF: ${{ needs.check_upstream.outputs.upstream_ref }}
           UPSTREAM_COMMIT: ${{ needs.check_upstream.outputs.upstream_commit }}
-          GRAPHICS_SHA256: ${{ needs.check_upstream.outputs.graphics_sha256 }}
+          TRANSLATIONS_SHA256: ${{ needs.check_upstream.outputs.translations_sha256 }}
         run: |
           python3 - "$GITHUB_WORKSPACE/cdda.env" <<'PY'
           import os
@@ -296,8 +305,13 @@ jobs:
               "CDDA_REF": os.environ["UPSTREAM_REF"],
               "CDDA_COMMIT": os.environ["UPSTREAM_COMMIT"],
               "CDDA_VERSION_STRING": os.environ["UPSTREAM_REF"],
-              "CDDA_GRAPHICS_SHA256": os.environ["GRAPHICS_SHA256"],
           }
+          translation_sha256 = os.environ["TRANSLATIONS_SHA256"]
+          if translation_sha256:
+              values.update({
+                  "CDDA_TRANSLATIONS_REF": os.environ["UPSTREAM_REF"],
+                  "CDDA_TRANSLATIONS_SHA256": translation_sha256,
+              })
           text = path.read_text()
           for key, value in values.items():
               expression = re.compile(rf"^{key}=.*$", re.MULTILINE)
